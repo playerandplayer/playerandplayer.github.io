@@ -1,21 +1,366 @@
+
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <title>New Days</title>
-    <link rel="stylesheet" href="./style.css">
-    <link rel="icon" href="./favicon.ico" type="image/x-icon">
-  </head>
-  <body>
-    <main>
-        <h1>New Days: Dawn for gerdaria</h1>  
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red Republic - 1928</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#17191d;color:#e8e3d8;
+ font-family:Georgia,serif;
+}
+header{
+ background:#781e25;padding:22px;text-align:center;
+ border-bottom:4px solid #c69b62;
+}
+h1{margin:0;font-size:32px;letter-spacing:3px}
+.subtitle{color:#e8c9a5;margin-top:8px}
+main{max-width:1100px;margin:auto;padding:20px}
+.panel{
+ background:#24272c;border:1px solid #45474a;
+ padding:17px;margin-bottom:16px;border-radius:5px;
+}
+h2{color:#d5a56a;margin-top:0}
+.stats{
+ display:grid;grid-template-columns:repeat(4,1fr);
+ gap:10px;
+}
+.stat{background:#30343a;padding:12px;text-align:center}
+.stat strong{display:block;font-size:25px;color:#e2b477}
+.cards{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+ gap:12px;
+}
+.card{
+ background:#30343a;border:1px solid #99734f;
+ padding:15px;display:flex;flex-direction:column;
+ min-height:205px;
+}
+.card h3{color:#e5b97f;margin:0 0 10px}
+.card p{font-size:14px;line-height:1.5;flex:1}
+button{
+ background:#8b292d;color:white;border:1px solid #c28b6b;
+ padding:11px;cursor:pointer;font-family:inherit;
+ font-size:15px;
+}
+button:hover{background:#b13c40}
+button:disabled{opacity:.35;cursor:not-allowed}
+.log{
+ height:180px;overflow:auto;background:#17191d;
+ padding:12px;font-size:14px;line-height:1.6;
+}
+.progress{height:9px;background:#151515;margin-top:7px}
+.progress div{height:100%;background:#c08a50}
+#event{line-height:1.7}
+footer{text-align:center;color:#888;padding:25px}
+@media(max-width:600px){
+ .stats{grid-template-columns:repeat(2,1fr)}
+ h1{font-size:24px}
+}
+</style>
+</head>
+<body>
 
-        <var>EconomicGrowth</var>
-        EconomicGrowth = 1
-        <h2>EconomicGrowth</h2>
-    </main>
-    <script src="index.js"></script>
-  </body>
+<header>
+<h1>RED REPUBLIC</h1>
+<div class="subtitle">Germany • The Weimar Crisis • 1928</div>
+</header>
+
+<main>
+<section class="panel">
+<h2>The Situation</h2>
+<p id="intro">
+You lead the Social Democratic Party of Germany.
+The Republic faces economic uncertainty and growing
+political extremism. Your task is to defend democracy,
+maintain public support and guide Germany through
+the coming crisis!.
+</p>
+<div class="stats" id="stats"></div>
+</section>
+
+<section class="panel">
+<h2>Political Situation</h2>
+<div id="politics"></div>
+</section>
+
+<section class="panel">
+<h2 id="year">Spring 1928</h2>
+<div id="event"></div>
+</section>
+
+<section class="panel">
+<h2>Available Political Actions</h2>
+<p>Choose one card per turn. Each action affects the political situation.</p>
+<div class="cards" id="cards"></div>
+</section>
+
+<section class="panel">
+<h2>Political Record</h2>
+<div class="log" id="log"></div>
+</section>
+
+<div style="text-align:center">
+<button onclick="nextTurn()" id="next">Advance to Next Turn →</button>
+<button onclick="location.reload()">New Campaign</button>
+</div>
+</main>
+
+<footer>
+RED REPUBLIC • An independent historical strategy game
+</footer>
+
+<script>
+const state={
+ year:1928,
+ month:0,
+ turn:0,
+ stability:65,
+ economy:65,
+ unemployment:12,
+ spd:30,
+ unity:65,
+ democratic:65,
+ played:false,
+ ended:false
+};
+
+const months=[
+"Spring","Summer","Autumn","Winter"
+];
+
+const cards=[
+{
+ name:"Public Works Programme",
+ desc:"Invest in infrastructure and employment.",
+ effects:{economy:8,unemployment:-3,stability:3},
+ cost:0
+},
+{
+ name:"Workers' Welfare",
+ desc:"Expand social protections and strengthen working-class support.",
+ effects:{spd:5,unity:4,economy:-3},
+ cost:0
+},
+{
+ name:"Defend the Republic",
+ desc:"Promote constitutional democracy and civic participation.",
+ effects:{democratic:10,stability:5,spd:2},
+ cost:0
+},
+{
+ name:"Coalition Negotiations",
+ desc:"Seek cooperation with moderate democratic parties.",
+ effects:{unity:8,stability:5,spd:-2},
+ cost:0
+},
+{
+ name:"Economic Reform",
+ desc:"Introduce reforms to improve long-term economic resilience.",
+ effects:{economy:10,unemployment:-2,spd:3},
+ cost:0
+},
+{
+ name:"Party Organisation",
+ desc:"Strengthen local branches and improve internal cooperation.",
+ effects:{unity:10,spd:4},
+ cost:0
+},
+{
+ name:"Democratic Education",
+ desc:"Support newspapers, public debate and political education.",
+ effects:{democratic:8,unity:3},
+ cost:0
+},
+{
+ name:"National Recovery",
+ desc:"Coordinate a broad recovery effort.",
+ effects:{economy:5,stability:8,unemployment:-2},
+ cost:0
+}
+];
+
+const events=[
+{
+ title:"The Great Depression",
+ text:"International financial instability begins to affect Germany.",
+ effects:{economy:-12,unemployment:7,stability:-5}
+},
+{
+ title:"A Parliamentary Crisis",
+ text:"Coalition disagreements threaten the government.",
+ effects:{unity:-8,stability:-7}
+},
+{
+ title:"Growing Democratic Resistance",
+ text:"Civic organisations mobilise in defence of democratic institutions.",
+ effects:{democratic:8,stability:4}
+},
+{
+ title:"Industrial Recovery",
+ text:"Economic activity improves in several important sectors.",
+ effects:{economy:8,unemployment:-4}
+},
+{
+ title:"Political Polarisation",
+ text:"Public debate becomes increasingly divided.",
+ effects:{unity:-6,democratic:-5}
+},
+{
+ title:"Labour Cooperation",
+ text:"Trade unions and democratic organisations coordinate their efforts.",
+ effects:{spd:5,unity:6}
+}
+];
+
+function clamp(n){
+ return Math.max(0,Math.min(100,n));
+}
+
+function change(effects){
+ for(const [key,value] of Object.entries(effects)){
+  if(key==="unemployment"){
+   state[key]=Math.max(0,Math.min(60,state[key]+value));
+  }else{
+   state[key]=clamp(state[key]+value);
+  }
+ }
+}
+
+function log(text){
+ const box=document.getElementById("log");
+ box.innerHTML+="<div>• "+text+"</div>";
+ box.scrollTop=box.scrollHeight;
+}
+
+function render(){
+ document.getElementById("stats").innerHTML=[
+ ["SPD Support",state.spd+"%"],
+ ["Economy",state.economy],
+ ["Unemployment",state.unemployment+"%"],
+ ["Democratic Stability",state.stability]
+ ].map(x=>`
+ <div class="stat">
+ <strong>${x[1]}</strong>${x[0]}
+ </div>`).join("");
+
+ document.getElementById("politics").innerHTML=`
+ <p>Republican legitimacy</p>
+ <div class="progress"><div style="width:${state.democratic}%"></div></div>
+ <p>Party unity</p>
+ <div class="progress"><div style="width:${state.unity}%"></div></div>
+ <p>Economic strength</p>
+ <div class="progress"><div style="width:${state.economy}%"></div></div>
+ `;
+
+ document.getElementById("year").textContent=
+ months[state.month]+" "+state.year;
+
+ document.getElementById("cards").innerHTML=
+ cards.map((c,i)=>`
+ <div class="card">
+ <h3>${c.name}</h3>
+ <p>${c.desc}</p>
+ <button onclick="playCard(${i})"
+ ${state.played||state.ended?"disabled":""}>
+ Play Action
+ </button>
+ </div>`).join("");
+}
+
+function playCard(i){
+ if(state.played||state.ended)return;
+
+ const card=cards[i];
+ change(card.effects);
+ state.played=true;
+
+ log("Action: "+card.name+".");
+
+ render();
+ checkEnd();
+}
+
+function nextTurn(){
+ if(state.ended)return;
+
+ if(!state.played){
+  log("The government failed to take a major initiative this turn.");
+  state.stability-=4;
+  state.unemployment+=1;
+ }
+
+ state.turn++;
+ state.month++;
+
+ if(state.month>=4){
+  state.month=0;
+  state.year++;
+ }
+
+ if(state.year>=1929){
+  const event=events[Math.floor(Math.random()*events.length)];
+  change(event.effects);
+
+  document.getElementById("event").innerHTML=
+  "<h3>"+event.title+"</h3><p>"+event.text+"</p>";
+
+  log("Event: "+event.title+".");
+ }
+
+ state.played=false;
+
+ if(state.year>=1934){
+  finish("Your government has survived the historical crisis period.");
+  return;
+ }
+
+ render();
+ checkEnd();
+}
+
+function checkEnd(){
+ if(state.stability<=0){
+  finish("The democratic institutions of the Republic have collapsed.");
+ }else if(state.economy<=0){
+  finish("Economic collapse has overwhelmed the government.");
+ }else if(state.unemployment>=55){
+  finish("Mass unemployment has overwhelmed the political system.");
+ }else if(state.democratic<=0){
+  finish("Democratic legitimacy has disappeared.");
+ }
+}
+
+function finish(message){
+ state.ended=true;
+
+ let success=
+ state.stability>=45&&
+ state.democratic>=45&&
+ state.economy>=35;
+
+ document.getElementById("event").innerHTML=`
+ <h2>${success?"THE REPUBLIC ENDURES":"THE REPUBLIC FALLS"}</h2>
+ <p>${message}</p>
+ <p>Final SPD support: ${state.spd}%</p>
+ <p>Final democratic stability: ${state.stability}</p>
+ <p>${success?
+ "You have preserved the foundations of German democracy.":
+ "The political experiment has ended in failure."}</p>
+ `;
+
+ document.getElementById("next").disabled=true;
+ document.getElementById("cards").innerHTML="";
+ log("Campaign concluded.");
+}
+
+document.getElementById("event").innerHTML=
+"<h3>The 1928 Election</h3><p>The SPD begins its campaign in a fragile democratic republic. The coming years will test your political judgement.</p>";
+
+log("The campaign begins in 1928.");
+render();
+</script>
+</body>
 </html>
